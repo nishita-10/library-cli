@@ -8,13 +8,12 @@ import java.util.Map;
 import java.util.Optional;
 
 public class InMemoryLoanLedger implements LoanLedger {
-    private final List<Loan> allLoans = new ArrayList<>();
     private final Map<String, List<Loan>> openLoansByIsbn = new HashMap<>();
+    private final List<Loan> closedLoans = new ArrayList<>();
 
     @Override
     public Loan issue(String isbn, String memberId, LocalDate issueDate) {
         Loan loan = Loan.issue(isbn, memberId, issueDate);
-        allLoans.add(loan);
         openLoansByIsbn.computeIfAbsent(loan.getIsbn(), k -> new ArrayList<>()).add(loan);
         return loan;
     }
@@ -42,34 +41,13 @@ public class InMemoryLoanLedger implements LoanLedger {
             return Optional.empty();
         }
         Loan openLoan = openForIsbn.get(openIndex);
-        int historyIndex = -1;
-        for (int i = 0; i < allLoans.size(); i++) {
-            if (allLoans.get(i) == openLoan) {
-                historyIndex = i;
-                break;
-            }
-        }
-        if (historyIndex == -1) {
-            throw new IllegalStateException("Loan ledger out of sync for ISBN: " + isbn);
-        }
         Loan closedLoan = openLoan.markReturned(returnDate);
         openForIsbn.remove(openIndex);
         if (openForIsbn.isEmpty()) {
             openLoansByIsbn.remove(isbn);
         }
-        allLoans.set(historyIndex, closedLoan);
+        closedLoans.add(closedLoan);
         return Optional.of(closedLoan);
-    }
-
-    @Override
-    public List<Loan> openLoans() {
-        List<Loan> result = new ArrayList<>();
-        for (Loan loan : allLoans) {
-            if (loan.isOpen()) {
-                result.add(loan);
-            }
-        }
-        return List.copyOf(result);
     }
 
     @Override
@@ -87,7 +65,14 @@ public class InMemoryLoanLedger implements LoanLedger {
             return List.of();
         }
         List<Loan> result = new ArrayList<>();
-        for (Loan loan : allLoans) {
+        for (List<Loan> openForIsbn : openLoansByIsbn.values()) {
+            for (Loan loan : openForIsbn) {
+                if (loan.getMemberId().equals(memberId)) {
+                    result.add(loan);
+                }
+            }
+        }
+        for (Loan loan : closedLoans) {
             if (loan.getMemberId().equals(memberId)) {
                 result.add(loan);
             }
@@ -101,9 +86,11 @@ public class InMemoryLoanLedger implements LoanLedger {
             throw new IllegalArgumentException("today must not be null");
         }
         List<Loan> result = new ArrayList<>();
-        for (Loan loan : allLoans) {
-            if (loan.isOverdue(today)) {
-                result.add(loan);
+        for (List<Loan> openForIsbn : openLoansByIsbn.values()) {
+            for (Loan loan : openForIsbn) {
+                if (loan.isOverdue(today)) {
+                    result.add(loan);
+                }
             }
         }
         return List.copyOf(result);

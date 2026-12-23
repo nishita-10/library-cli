@@ -9,8 +9,6 @@ public interface LoanLedger {
 
     Optional<Loan> markReturned(String isbn, String memberId, LocalDate returnDate);
 
-    List<Loan> openLoans();
-
     int openLoanCount(String isbn);
 
     List<Loan> loansFor(String memberId);

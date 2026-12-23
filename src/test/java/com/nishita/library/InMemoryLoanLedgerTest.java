@@ -31,14 +31,12 @@ class InMemoryLoanLedgerTest {
 
         assertTrue(returned.isPresent());
         assertFalse(returned.get().isOpen());
-        assertEquals(1, ledger.openLoans().size());
-        assertEquals("978-0132350884", ledger.openLoans().get(0).getIsbn());
+        assertEquals(0, ledger.openLoanCount("978-0134685991"));
+        assertEquals(1, ledger.openLoanCount("978-0132350884"));
         List<Loan> history = ledger.loansFor("M1");
         assertEquals(2, history.size());
-        assertEquals("978-0134685991", history.get(0).getIsbn());
-        assertFalse(history.get(0).isOpen());
-        assertEquals("978-0132350884", history.get(1).getIsbn());
-        assertTrue(history.get(1).isOpen());
+        assertTrue(history.stream().anyMatch(l -> "978-0134685991".equals(l.getIsbn()) && !l.isOpen()));
+        assertTrue(history.stream().anyMatch(l -> "978-0132350884".equals(l.getIsbn()) && l.isOpen()));
         assertTrue(ledger.overdue(today).isEmpty());
     }
 
@@ -83,11 +81,9 @@ class InMemoryLoanLedgerTest {
         LocalDate issueDate = LocalDate.of(2026, 12, 1);
         ledger.issue("978-0134685991", "M1", issueDate);
 
-        List<Loan> open = ledger.openLoans();
         List<Loan> history = ledger.loansFor("M1");
         List<Loan> late = ledger.overdue(LocalDate.of(2026, 12, 20));
 
-        assertThrows(UnsupportedOperationException.class, open::clear);
         assertThrows(UnsupportedOperationException.class, history::clear);
         assertThrows(UnsupportedOperationException.class, late::clear);
     }

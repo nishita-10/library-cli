@@ -70,7 +70,7 @@ public class LibraryService {
         if (free <= 0) {
             throw new BookNotAvailableException();
         }
-        if (openLoansForMemberCount(memberId) >= MAX_OPEN_LOANS_PER_MEMBER) {
+        if (openLoansFor(memberId).size() >= MAX_OPEN_LOANS_PER_MEMBER) {
             throw new LoanLimitExceededException();
         }
         return ledger.issue(isbn, memberId, today());
@@ -79,6 +79,10 @@ public class LibraryService {
     public Loan returnBook(String isbn, String memberId) {
         return ledger.markReturned(isbn, memberId, today())
                 .orElseThrow(LoanNotFoundException::new);
+    }
+
+    public List<Loan> overdueLoans() {
+        return ledger.overdue(today());
     }
 
     public List<Loan> openLoansFor(String memberId) {
@@ -92,15 +96,5 @@ public class LibraryService {
             }
         }
         return List.copyOf(result);
-    }
-
-    private int openLoansForMemberCount(String memberId) {
-        int count = 0;
-        for (Loan loan : ledger.loansFor(memberId)) {
-            if (loan.isOpen()) {
-                count++;
-            }
-        }
-        return count;
     }
 }

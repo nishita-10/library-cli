@@ -2,7 +2,7 @@
 
 [![Maven CI](https://github.com/nishita-10/library-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/nishita-10/library-cli/actions/workflows/ci.yml)
 
-A Java 17 command-line library manager structured around low-level OOP boundaries: a single service layer owns all lending rules behind storage interfaces, backed by in-memory `HashMap`/`ArrayList` implementations, five custom unchecked exceptions, and a 49-test JUnit 5 suite.
+A Java 17 command-line library manager structured around low-level OOP boundaries: a single service layer owns all lending rules behind storage interfaces, backed by in-memory `HashMap`/`ArrayList` implementations, five custom unchecked exceptions, and a 53-test JUnit 5 suite.
 
 ## Build and Run
 
@@ -32,6 +32,7 @@ Fields that may contain spaces (titles, authors, member names) are separated by 
 | `issue isbn memberId` | `issue 978-0134685991 M1` | Issue a copy (14-day loan period) |
 | `return isbn memberId` | `return 978-0134685991 M1` | Return an open loan |
 | `loans memberId` | `loans M1` | List a member's open loans with due dates and `OVERDUE` status |
+| `overdue` | `overdue` | List all currently overdue loans |
 | `help` | `help` | Print available commands |
 | `exit` | `exit` | Quit cleanly (exit code `0`) |
 
@@ -59,7 +60,7 @@ Returned 978-0134685991 from M1.
 
 **One owner of the rules:** `LibraryService` is the only class allowed to decide whether an issue or return is legal, using an injected `java.time.Clock` so due-date behavior is deterministic in tests. `Cli` only parses input, invokes the service, and maps each domain exception to a single user-facing line with no stack trace.
 
-**Data structures and derived state:** `InMemoryCatalog` pairs a `HashMap<String, Book>` (`O(1)` lookup by ISBN) with an `ArrayList<Book>` (insertion-order listing and search), returning unmodifiable snapshots via `List.copyOf`. `InMemoryLoanLedger` stores full loan history in an `ArrayList<Loan>` and active loans in a `HashMap<String, List<Loan>>` keyed by ISBN. Free copies (`totalCopies - openLoanCount`) and overdue status (`isOpen() && dueDate.isBefore(today)`) are computed on demand instead of stored as mutable flags or counters that can drift.
+**Data structures and derived state:** `InMemoryCatalog` pairs a `HashMap<String, Book>` (`O(1)` lookup by ISBN) with an `ArrayList<Book>` (insertion-order listing and search), returning unmodifiable snapshots via `List.copyOf`. `InMemoryLoanLedger` keeps active loans in a `HashMap<String, List<Loan>>` keyed by ISBN and moves returned loans into a separate `ArrayList<Loan>` (`closedLoans`), avoiding linear identity scans when closing loans. Free copies (`totalCopies - openLoanCount`) and overdue status (`isOpen() && dueDate.isBefore(today)`) are computed on demand instead of stored as mutable flags or counters that can drift.
 
 ## Rules Enforced
 
@@ -73,13 +74,13 @@ All domain failures inherit from one abstract unchecked base class (`LibraryExce
 
 ## Tests
 
-`mvn test` executes **49 isolated JUnit 5 tests** (fresh objects per test via `@BeforeEach`, zero shared state) across five suites:
+`mvn test` executes **53 isolated JUnit 5 tests** (fresh objects per test via `@BeforeEach`, zero shared state) across five suites:
 
-* `BookMemberRegistryTest` — immutable value validation, `isbn`/`id`-only `equals` and `hashCode`, and duplicate member rejection
-* `InMemoryCatalogTest` — empty state, duplicate ISBN rejection, case-insensitive title/author search, non-ISBN search, insertion order, and unmodifiable returns
-* `InMemoryLoanLedgerTest` — issuing, returning, open vs. closed history tracking, 14-day due dates, overdue boundaries, and active copy counts
-* `LibraryServiceTest` — all five failure rules, fixed-clock due dates, last-copy exhaustion, 4th-book refusal, re-borrowing after return, double-return rejection, and rule precedence
-* `CliTest` — end-to-end command parsing, whitespace-in-ID/ISBN rejection, extra-argument handling, EOF termination, and all five custom exception messages
+* `BookMemberRegistryTest` (9 tests) — immutable value validation, `isbn`/`id`-only `equals` and `hashCode`, and duplicate member rejection
+* `InMemoryCatalogTest` (12 tests) — empty state, duplicate ISBN rejection, case-insensitive title/author search, non-ISBN search, insertion order, and unmodifiable returns
+* `InMemoryLoanLedgerTest` (5 tests) — issuing, returning, open vs. closed history tracking, 14-day due dates, overdue boundaries, and active copy counts
+* `LibraryServiceTest` (16 tests) — all five failure rules, fixed-clock due dates, overdue queries, last-copy exhaustion, 4th-book refusal, re-borrowing after return, double-return rejection, and rule precedence
+* `CliTest` (11 tests) — end-to-end command parsing, `overdue` reporting, whitespace-in-ID/ISBN rejection, extra-argument handling, EOF termination, and all five custom exception messages
 
 ## Limits
 

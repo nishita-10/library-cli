@@ -61,6 +61,7 @@ public class Cli {
                 case "issue" -> handleIssue(args);
                 case "return" -> handleReturn(args);
                 case "loans" -> handleLoans(args);
+                case "overdue" -> handleOverdue(args);
                 case "exit" -> {
                     if (!args.isEmpty()) {
                         out.println("Usage: exit");
@@ -203,6 +204,21 @@ public class Cli {
         }
     }
 
+    private void handleOverdue(String args) {
+        if (!args.isEmpty()) {
+            out.println("Usage: overdue");
+            return;
+        }
+        List<Loan> overdueLoans = service.overdueLoans();
+        if (overdueLoans.isEmpty()) {
+            out.println("No overdue loans.");
+            return;
+        }
+        for (Loan loan : overdueLoans) {
+            out.println(loan.getIsbn() + " | " + loan.getMemberId() + " | due " + loan.getDueDate());
+        }
+    }
+
     private static boolean containsWhitespace(String value) {
         return WHITESPACE.matcher(value).find();
     }
@@ -237,6 +253,7 @@ public class Cli {
         out.println("  issue isbn memberId");
         out.println("  return isbn memberId");
         out.println("  loans memberId");
+        out.println("  overdue");
         out.println("  help");
         out.println("  exit");
     }

@@ -36,6 +36,7 @@ class CliTest {
                 """);
 
         assertTrue(output.contains("Commands:"));
+        assertTrue(output.contains("  overdue"));
         assertTrue(output.contains("Registered member M1 (Nishita)."));
         assertTrue(output.contains("Added \"Effective Java\" (1 copy)."));
         assertTrue(output.contains("Added \"Clean Code\" (2 copies)."));
@@ -123,6 +124,35 @@ class CliTest {
         String output = runCli(service, "loans M1\nexit\n");
 
         assertTrue(output.contains("ISBN-1 | due 2026-12-15 OVERDUE"));
+    }
+
+    @Test
+    void overduePrintsMessageWhenNoLoansAreOverdue() {
+        String output = runCli("overdue\nexit\n");
+
+        assertTrue(output.contains("No overdue loans."));
+    }
+
+    @Test
+    void overduePrintsOverdueLoanDetails() {
+        Catalog catalog = new InMemoryCatalog();
+        LoanLedger ledger = new InMemoryLoanLedger();
+        MemberRegistry members = new InMemoryMemberRegistry();
+        members.add(new Member("M1", "Nishita"));
+        catalog.add(new Book("ISBN-1", "Effective Java", "Joshua Bloch", 1));
+        ledger.issue("ISBN-1", "M1", LocalDate.of(2026, 12, 1));
+        LibraryService service = new LibraryService(catalog, ledger, members, FIXED_CLOCK);
+
+        String output = runCli(service, "overdue\nexit\n");
+
+        assertTrue(output.contains("ISBN-1 | M1 | due 2026-12-15"));
+    }
+
+    @Test
+    void overdueRejectsExtraArguments() {
+        String output = runCli("overdue extra\nexit\n");
+
+        assertTrue(output.contains("Usage: overdue"));
     }
 
     @Test

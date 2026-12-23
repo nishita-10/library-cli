@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -16,12 +17,13 @@ class LibraryServiceTest {
     private static final Clock FIXED_CLOCK =
             Clock.fixed(Instant.parse("2026-12-23T00:00:00Z"), ZoneOffset.UTC);
 
+    private LoanLedger ledger;
     private LibraryService service;
 
     @BeforeEach
     void setUp() {
         Catalog catalog = new InMemoryCatalog();
-        LoanLedger ledger = new InMemoryLoanLedger();
+        ledger = new InMemoryLoanLedger();
         MemberRegistry members = new InMemoryMemberRegistry();
         service = new LibraryService(catalog, ledger, members, FIXED_CLOCK);
 
@@ -139,5 +141,22 @@ class LibraryServiceTest {
     @Test
     void freeCopiesForUnknownBookThrowsBookNotFound() {
         assertThrows(BookNotFoundException.class, () -> service.freeCopies("ISBN-UNKNOWN"));
+    }
+
+    @Test
+    void overdueLoansReturnsOnlyOpenLoansPastDueDate() {
+        assertTrue(service.overdueLoans().isEmpty());
+
+        ledger.issue("ISBN-1", "M1", LocalDate.of(2026, 12, 1));
+        service.issue("ISBN-2", "M2");
+
+        List<Loan> overdue = service.overdueLoans();
+        assertEquals(1, overdue.size());
+        assertEquals("ISBN-1", overdue.get(0).getIsbn());
+        assertEquals("M1", overdue.get(0).getMemberId());
+        assertEquals(LocalDate.of(2026, 12, 15), overdue.get(0).getDueDate());
+
+        service.returnBook("ISBN-1", "M1");
+        assertTrue(service.overdueLoans().isEmpty());
     }
 }
