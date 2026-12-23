@@ -1,2 +1,8 @@
 package com.nishita.library;
-public class LoanLimitExceededException extends LibraryException {}
+
+import java.io.Serial;
+
+public class LoanLimitExceededException extends LibraryException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+}

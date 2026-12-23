@@ -4,7 +4,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 public class LibraryService {
     public static final int MAX_OPEN_LOANS_PER_MEMBER = 3;
@@ -51,10 +50,6 @@ public class LibraryService {
 
     public List<Book> searchBooks(String text) {
         return catalog.search(text);
-    }
-
-    public Optional<Book> findBook(String isbn) {
-        return catalog.find(isbn);
     }
 
     public int freeCopies(String isbn) {

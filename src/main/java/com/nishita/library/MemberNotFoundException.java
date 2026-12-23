@@ -1,2 +1,8 @@
 package com.nishita.library;
-public class MemberNotFoundException extends LibraryException {}
+
+import java.io.Serial;
+
+public class MemberNotFoundException extends LibraryException {
+    @Serial
+    private static final long serialVersionUID = 1L;
+}

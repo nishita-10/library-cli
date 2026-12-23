@@ -1,5 +1,6 @@
 package com.nishita.library;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
@@ -12,10 +13,15 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InMemoryLoanLedgerTest {
+    private LoanLedger ledger;
+
+    @BeforeEach
+    void setUp() {
+        ledger = new InMemoryLoanLedger();
+    }
 
     @Test
     void issueTwoReturnOneLeavesOneOpenAndKeepsFullHistory() {
-        LoanLedger ledger = new InMemoryLoanLedger();
         LocalDate today = LocalDate.of(2026, 12, 23);
 
         ledger.issue("978-0134685991", "M1", today);
@@ -27,13 +33,17 @@ class InMemoryLoanLedgerTest {
         assertFalse(returned.get().isOpen());
         assertEquals(1, ledger.openLoans().size());
         assertEquals("978-0132350884", ledger.openLoans().get(0).getIsbn());
-        assertEquals(2, ledger.loansFor("M1").size());
+        List<Loan> history = ledger.loansFor("M1");
+        assertEquals(2, history.size());
+        assertEquals("978-0134685991", history.get(0).getIsbn());
+        assertFalse(history.get(0).isOpen());
+        assertEquals("978-0132350884", history.get(1).getIsbn());
+        assertTrue(history.get(1).isOpen());
         assertTrue(ledger.overdue(today).isEmpty());
     }
 
     @Test
     void dueDateIsFourteenDaysAndOverdueStartsDayAfterDueDate() {
-        LoanLedger ledger = new InMemoryLoanLedger();
         LocalDate issueDate = LocalDate.of(2026, 12, 1);
 
         Loan loan = ledger.issue("978-0134685991", "M1", issueDate);
@@ -49,7 +59,6 @@ class InMemoryLoanLedgerTest {
 
     @Test
     void openLoanCountTracksActiveCopiesPerIsbn() {
-        LoanLedger ledger = new InMemoryLoanLedger();
         LocalDate today = LocalDate.of(2026, 12, 23);
 
         assertEquals(0, ledger.openLoanCount("978-0134685991"));
@@ -64,7 +73,6 @@ class InMemoryLoanLedgerTest {
 
     @Test
     void markReturnedForMissingLoanReturnsEmpty() {
-        LoanLedger ledger = new InMemoryLoanLedger();
         LocalDate today = LocalDate.of(2026, 12, 23);
 
         assertTrue(ledger.markReturned("978-0134685991", "M1", today).isEmpty());
@@ -72,7 +80,6 @@ class InMemoryLoanLedgerTest {
 
     @Test
     void returnedListsAreUnmodifiable() {
-        LoanLedger ledger = new InMemoryLoanLedger();
         LocalDate issueDate = LocalDate.of(2026, 12, 1);
         ledger.issue("978-0134685991", "M1", issueDate);
 

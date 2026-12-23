@@ -5,8 +5,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Scanner;
+import java.util.regex.Pattern;
 
 public class Cli {
+    private static final Pattern WHITESPACE = Pattern.compile("(?U)\\s");
+
     private final LibraryService service;
     private final Scanner in;
     private final PrintStream out;
@@ -44,21 +47,25 @@ public class Cli {
     }
 
     private boolean executeLine(String line) {
-        String[] parts = line.split("\\s+", 2);
+        String[] parts = line.split("(?U)\\s+", 2);
         String command = parts[0].toLowerCase(Locale.ROOT);
         String args = parts.length > 1 ? parts[1].strip() : "";
 
         try {
             switch (command) {
-                case "help" -> printHelp();
+                case "help" -> handleHelp(args);
                 case "register" -> handleRegister(args);
                 case "add" -> handleAdd(args);
-                case "list" -> handleList();
+                case "list" -> handleList(args);
                 case "search" -> handleSearch(args);
                 case "issue" -> handleIssue(args);
                 case "return" -> handleReturn(args);
                 case "loans" -> handleLoans(args);
                 case "exit" -> {
+                    if (!args.isEmpty()) {
+                        out.println("Usage: exit");
+                        return true;
+                    }
                     return false;
                 }
                 default -> out.println("Unknown command. Type 'help' for available commands.");
@@ -80,9 +87,21 @@ public class Cli {
         return true;
     }
 
+    private void handleHelp(String args) {
+        if (!args.isEmpty()) {
+            out.println("Usage: help");
+            return;
+        }
+        printHelp();
+    }
+
     private void handleRegister(String args) {
         String[] fields = parseBarFields(args, 2, "Usage: register id|name");
         if (fields == null) {
+            return;
+        }
+        if (containsWhitespace(fields[0])) {
+            out.println("Member ID cannot contain whitespace.");
             return;
         }
         service.registerMember(new Member(fields[0], fields[1]));
@@ -94,6 +113,10 @@ public class Cli {
         if (fields == null) {
             return;
         }
+        if (containsWhitespace(fields[0])) {
+            out.println("ISBN cannot contain whitespace.");
+            return;
+        }
         int copies;
         try {
             copies = Integer.parseInt(fields[3]);
@@ -103,20 +126,21 @@ public class Cli {
         }
         Book book = new Book(fields[0], fields[1], fields[2], copies);
         service.addBook(book);
-        out.println("Added \"" + book.getTitle() + "\" (" + book.getTotalCopies() + " copies).");
+        String copyLabel = book.getTotalCopies() == 1 ? "1 copy" : book.getTotalCopies() + " copies";
+        out.println("Added \"" + book.getTitle() + "\" (" + copyLabel + ").");
     }
 
-    private void handleList() {
+    private void handleList(String args) {
+        if (!args.isEmpty()) {
+            out.println("Usage: list");
+            return;
+        }
         List<Book> books = service.listBooks();
         if (books.isEmpty()) {
             out.println("No books in catalog.");
             return;
         }
-        for (Book book : books) {
-            int free = service.freeCopies(book.getIsbn());
-            out.println(book.getIsbn() + " | " + book.getTitle() + " by " + book.getAuthor()
-                    + " (" + free + " of " + book.getTotalCopies() + " free)");
-        }
+        printBooks(books);
     }
 
     private void handleSearch(String args) {
@@ -129,7 +153,11 @@ public class Cli {
             out.println("No matching books found.");
             return;
         }
-        for (Book book : matches) {
+        printBooks(matches);
+    }
+
+    private void printBooks(List<Book> books) {
+        for (Book book : books) {
             int free = service.freeCopies(book.getIsbn());
             out.println(book.getIsbn() + " | " + book.getTitle() + " by " + book.getAuthor()
                     + " (" + free + " of " + book.getTotalCopies() + " free)");
@@ -137,7 +165,7 @@ public class Cli {
     }
 
     private void handleIssue(String args) {
-        String[] tokens = args.split("\\s+");
+        String[] tokens = args.split("(?U)\\s+");
         if (args.isEmpty() || tokens.length != 2) {
             out.println("Usage: issue isbn memberId");
             return;
@@ -148,7 +176,7 @@ public class Cli {
     }
 
     private void handleReturn(String args) {
-        String[] tokens = args.split("\\s+");
+        String[] tokens = args.split("(?U)\\s+");
         if (args.isEmpty() || tokens.length != 2) {
             out.println("Usage: return isbn memberId");
             return;
@@ -158,7 +186,7 @@ public class Cli {
     }
 
     private void handleLoans(String args) {
-        String[] tokens = args.split("\\s+");
+        String[] tokens = args.split("(?U)\\s+");
         if (args.isEmpty() || tokens.length != 1) {
             out.println("Usage: loans memberId");
             return;
@@ -173,6 +201,10 @@ public class Cli {
             String status = loan.isOverdue(today) ? " OVERDUE" : "";
             out.println(loan.getIsbn() + " | due " + loan.getDueDate() + status);
         }
+    }
+
+    private static boolean containsWhitespace(String value) {
+        return WHITESPACE.matcher(value).find();
     }
 
     private String[] parseBarFields(String args, int expectedCount, String usage) {
