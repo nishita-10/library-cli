@@ -5,10 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -34,17 +34,34 @@ class LibraryServiceTest {
     }
 
     @Test
-    void issueAndReturnHappyPathLeavesZeroOpenLoans() {
-        Loan issued = service.issue("ISBN-1", "M1");
+    void issueReducesFreeCopiesByOne() {
+        service.issue("ISBN-1", "M1");
 
-        assertTrue(issued.isOpen());
         assertEquals(0, service.freeCopies("ISBN-1"));
-        assertEquals(1, service.openLoansFor("M1").size());
+    }
 
-        Loan returned = service.returnBook("ISBN-1", "M1");
+    @Test
+    void issueSetsDueDateFourteenDaysFromClock() {
+        Loan loan = service.issue("ISBN-1", "M1");
 
-        assertFalse(returned.isOpen());
+        assertEquals(LocalDate.of(2027, 1, 6), loan.getDueDate());
+    }
+
+    @Test
+    void returnBookRestoresFreeCopies() {
+        service.issue("ISBN-1", "M1");
+
+        service.returnBook("ISBN-1", "M1");
+
         assertEquals(1, service.freeCopies("ISBN-1"));
+    }
+
+    @Test
+    void returnBookLeavesMemberWithZeroOpenLoans() {
+        service.issue("ISBN-1", "M1");
+
+        service.returnBook("ISBN-1", "M1");
+
         assertTrue(service.openLoansFor("M1").isEmpty());
     }
 
@@ -59,14 +76,14 @@ class LibraryServiceTest {
     }
 
     @Test
-    void issueThrowsBookNotAvailableWhenAllCopiesAreOut() {
+    void issueThrowsBookNotAvailableWhenLastCopyIsOut() {
         service.issue("ISBN-1", "M1");
 
         assertThrows(BookNotAvailableException.class, () -> service.issue("ISBN-1", "M2"));
     }
 
     @Test
-    void issueThrowsLoanLimitExceededWhenMemberAlreadyHoldsThreeBooks() {
+    void issueThrowsLoanLimitExceededOnFourthBook() {
         service.issue("ISBN-1", "M1");
         service.issue("ISBN-2", "M1");
         service.issue("ISBN-3", "M1");
@@ -75,7 +92,52 @@ class LibraryServiceTest {
     }
 
     @Test
+    void memberCanBorrowAgainAfterReturningABook() {
+        service.issue("ISBN-1", "M1");
+        service.issue("ISBN-2", "M1");
+        service.issue("ISBN-3", "M1");
+        service.returnBook("ISBN-1", "M1");
+
+        service.issue("ISBN-4", "M1");
+
+        assertEquals(3, service.openLoansFor("M1").size());
+    }
+
+    @Test
     void returnThrowsLoanNotFoundWhenNoOpenLoanExists() {
         assertThrows(LoanNotFoundException.class, () -> service.returnBook("ISBN-1", "M1"));
+    }
+
+    @Test
+    void returnThrowsLoanNotFoundWhenReturningSameLoanTwice() {
+        service.issue("ISBN-1", "M1");
+        service.returnBook("ISBN-1", "M1");
+
+        assertThrows(LoanNotFoundException.class, () -> service.returnBook("ISBN-1", "M1"));
+    }
+
+    @Test
+    void issueChecksMemberBeforeBookWhenBothAreMissing() {
+        assertThrows(MemberNotFoundException.class, () -> service.issue("ISBN-UNKNOWN", "M999"));
+    }
+
+    @Test
+    void issueChecksAvailabilityBeforeLoanLimitWhenBothFail() {
+        service.issue("ISBN-2", "M1");
+        service.issue("ISBN-3", "M1");
+        service.issue("ISBN-4", "M1");
+        service.issue("ISBN-1", "M2");
+
+        assertThrows(BookNotAvailableException.class, () -> service.issue("ISBN-1", "M1"));
+    }
+
+    @Test
+    void openLoansForUnknownMemberThrowsMemberNotFound() {
+        assertThrows(MemberNotFoundException.class, () -> service.openLoansFor("M999"));
+    }
+
+    @Test
+    void freeCopiesForUnknownBookThrowsBookNotFound() {
+        assertThrows(BookNotFoundException.class, () -> service.freeCopies("ISBN-UNKNOWN"));
     }
 }

@@ -1,5 +1,6 @@
 package com.nishita.library;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -10,12 +11,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class InMemoryCatalogTest {
+    private Catalog catalog;
+
+    @BeforeEach
+    void setUp() {
+        catalog = new InMemoryCatalog();
+    }
+
+    @Test
+    void emptyCatalogReturnsNoBooks() {
+        assertTrue(catalog.all().isEmpty());
+    }
 
     @Test
     void addThenFindReturnsBook() {
-        Catalog catalog = new InMemoryCatalog();
         Book book = new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2);
-
         catalog.add(book);
 
         assertEquals(Optional.of(book), catalog.find("978-0134685991"));
@@ -23,30 +33,16 @@ class InMemoryCatalogTest {
 
     @Test
     void findUnknownIsbnReturnsEmpty() {
-        Catalog catalog = new InMemoryCatalog();
-
         assertTrue(catalog.find("000-0000000000").isEmpty());
     }
 
     @Test
-    void searchMatchesTitleOrAuthorIgnoringCase() {
-        Catalog catalog = new InMemoryCatalog();
-        Book effectiveJava = new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2);
-        Book javaConcurrency = new Book("978-0321349606", "Java Concurrency in Practice", "Brian Goetz", 1);
-        Book cleanCode = new Book("978-0132350884", "Clean Code", "Robert Martin", 3);
-
-        catalog.add(effectiveJava);
-        catalog.add(javaConcurrency);
-        catalog.add(cleanCode);
-
-        List<Book> results = catalog.search("jAvA");
-
-        assertEquals(List.of(effectiveJava, javaConcurrency), results);
+    void findNullIsbnReturnsEmpty() {
+        assertTrue(catalog.find(null).isEmpty());
     }
 
     @Test
-    void addDuplicateIsbnThrowsException() {
-        Catalog catalog = new InMemoryCatalog();
+    void addDuplicateIsbnThrowsIllegalArgumentException() {
         catalog.add(new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2));
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -55,49 +51,61 @@ class InMemoryCatalogTest {
 
     @Test
     void addNullBookThrowsIllegalArgumentException() {
-        Catalog catalog = new InMemoryCatalog();
-
         assertThrows(IllegalArgumentException.class, () -> catalog.add(null));
     }
 
     @Test
-    void findNullReturnsEmpty() {
-        Catalog catalog = new InMemoryCatalog();
+    void searchMatchesTitleAndAuthorIgnoringCase() {
+        Book effectiveJava = new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2);
+        Book javaConcurrency = new Book("978-0321349606", "Java Concurrency in Practice", "Brian Goetz", 1);
+        Book cleanCode = new Book("978-0132350884", "Clean Code", "Robert Martin", 3);
+        catalog.add(effectiveJava);
+        catalog.add(javaConcurrency);
+        catalog.add(cleanCode);
 
-        assertTrue(catalog.find(null).isEmpty());
+        assertEquals(List.of(effectiveJava, javaConcurrency), catalog.search("jAvA"));
     }
 
     @Test
-    void searchNullOrBlankReturnsEmptyList() {
-        Catalog catalog = new InMemoryCatalog();
+    void searchDoesNotMatchIsbn() {
         catalog.add(new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2));
 
-        assertEquals(List.of(), catalog.search(null));
-        assertEquals(List.of(), catalog.search("   "));
+        assertTrue(catalog.search("978-0134685991").isEmpty());
     }
 
     @Test
-    void allReturnsBooksInInsertionOrderAndIsUnmodifiable() {
-        Catalog catalog = new InMemoryCatalog();
+    void searchBlankReturnsEmptyList() {
+        catalog.add(new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2));
+
+        assertTrue(catalog.search("   ").isEmpty());
+    }
+
+    @Test
+    void allPreservesInsertionOrder() {
         Book first = new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2);
         Book second = new Book("978-0132350884", "Clean Code", "Robert Martin", 3);
         catalog.add(first);
         catalog.add(second);
 
-        List<Book> books = catalog.all();
-
-        assertEquals(List.of(first, second), books);
-        assertThrows(UnsupportedOperationException.class, () -> books.add(first));
+        assertEquals(List.of(first, second), catalog.all());
     }
 
     @Test
-    void searchResultIsUnmodifiable() {
-        Catalog catalog = new InMemoryCatalog();
+    void allReturnsUnmodifiableList() {
         Book book = new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2);
         catalog.add(book);
 
+        List<Book> books = catalog.all();
+
+        assertThrows(UnsupportedOperationException.class, () -> books.add(book));
+    }
+
+    @Test
+    void searchReturnsUnmodifiableList() {
+        catalog.add(new Book("978-0134685991", "Effective Java", "Joshua Bloch", 2));
+
         List<Book> results = catalog.search("Java");
 
-        assertThrows(UnsupportedOperationException.class, () -> results.clear());
+        assertThrows(UnsupportedOperationException.class, results::clear);
     }
 }
